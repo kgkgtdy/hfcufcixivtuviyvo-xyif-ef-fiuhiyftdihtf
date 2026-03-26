@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body{margin:0;background:#111;color:white;font-family:sans-serif;}
+
+.topbar{
+position:sticky;top:0;background:#000;padding:10px;
+display:flex;gap:10px;flex-wrap:wrap;
+}
+
+select{padding:5px;border-radius:6px;border:none;}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(120px,1fr));
+gap:10px;padding:10px;
+}
+
+.card{display:flex;flex-direction:column;align-items:center;}
+
+img{
+width:100%;aspect-ratio:1/1;object-fit:cover;
+border-radius:10px;pointer-events:none;
+}
+
+button{
+margin-top:5px;padding:6px 10px;border:none;
+border-radius:6px;background:#333;color:white;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button ...>Go</button>
+  <select id="filter"></select>
+  <select id="sub"></select>
+  <input id="custom" ...>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+window.onerror = function(msg, url, line) {
+  alert("Error: " + msg + "\nLine: " + line);
+};
+
+var proxies = [
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?' + encodeURIComponent(u)
+];
+
+function p(u){
+return proxies[Math.floor(Math.random()*proxies.length)](u);
+}
+
+const filters = {
+  scary: ["nextbot", "oddly terrifying", "uncanny valley"],
+  funny: ["dad jokes", "normal jokes", "memes", "gugu gaga"],
+  gifs: ["sparkly", "cat", "dog", "cool", "emoji"],
+  frutigerAero: ["frutiger aero"],
+};
+
+const obscure=[
+"img_0001","dsc_2007","low quality","blurry",
+"unknown origin","found footage","old forum",
+"2009 jpeg","weirdcore","liminal","no context"
+];
+
+const grid=document.getElementById("grid");
+const filter=document.getElementById("filter");
+const sub=document.getElementById("sub");
+
+for(let k in filters){
+let o=document.createElement("option");
+o.value=k;o.textContent=k;
+filter.appendChild(o);
+}
+
+function update(){
+sub.innerHTML="";
+filters[filter.value].forEach(v=>{
+let o=document.createElement("option");
+o.value=v;o.textContent=v;
+sub.appendChild(o);
+});
+}
+filter.onchange=update;
+update();
+
+function rand(a){
+return a[Math.floor(Math.random()*a.length)];
+}
+
+function query(){
+  const custom = document.getElementById("custom").value.trim();
+  return rand(obscure) + " " + sub.value + (custom ? " " + custom : "") + " " + Math.random().toString(36).slice(2,6);
+}
+
+async function fetchImages() {
+    let url = "https://safe.search.brave.com/images?q=" + encodeURIComponent(query()) + "&t=" + Date.now();
+    
+    let proxyUrl = p(url);
+    console.log("Attempting fetch via:", proxyUrl);
+    
+    let res = await fetch(proxyUrl);
+    if (!res.ok) throw new Error("Proxy returned " + res.status);
+    
+    let text = await res.text();
+    
+var regex = /(https?:\/\/[^" \n\r\t<>]+?\.(?:jpg|jpeg|png|webp|gif))/g;
+    var matches = text.match(regex) || [];
+    
+    const validImages = [...new Set(matches)].filter(u => 
+      !u.includes("brave.com") && 
+      !u.includes("logo") && 
+      !u.includes("icon") && 
+      !u.includes("svg")
+    ).slice(0, 15);
+
+    if (validImages.length === 0) {
+      console.warn("No images found in the response HTML.");
+    }
+
+    validImages.forEach(src => createCard(src));
+    
+
+}
+
+
+function createCard(src) {
+  const c = document.createElement("div");
+  c.className = "card";
+  
+  const i = document.createElement("img");
+  i.src = src;
+  
+  i.onerror = () => c.remove();
+  
+  const b = document.createElement("button");
+  b.textContent = "Share";
+  b.onclick = () => {
+    if (navigator.share) navigator.share({ url: src });
+    else window.open(src);
+  };
+  
+  c.appendChild(i);
+  c.appendChild(b);
+  grid.appendChild(c);
+}
+
+async function load(){
+await fetchImages();
+}
+
+load();
+
+window.addEventListener("scroll",()=>{
+if(window.innerHeight+scrollY>=document.body.offsetHeight-200){
+load();
+}
+});
+
+document.getElementById("custom").addEventListener("keydown", e => {
+  if (e.key === "Enter") { grid.innerHTML = "";
+    load(); }
+});
+
+</script>
+
+</body>
+</html>
